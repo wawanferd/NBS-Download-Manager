@@ -596,7 +596,7 @@ input[type="number"]::-webkit-inner-spin-button { opacity: 0.3; }
 .conn-picker button.current { background: var(--accent); border-color: transparent; color: #fff; box-shadow: 0 8px 18px -8px rgba(139, 92, 246, 0.9); }
 .conn-picker.disabled { opacity: 0.5; pointer-events: none; }
 
-.switch-row { display: flex; align-items: center; gap: 12px; cursor: pointer; color: var(--text-2); }
+.switch-row { position: relative; display: flex; align-items: center; gap: 12px; cursor: pointer; color: var(--text-2); }
 .switch-row input { position: absolute; opacity: 0; pointer-events: none; }
 .switch { position: relative; width: 38px; height: 22px; border-radius: 22px; background: var(--panel-3); box-shadow: inset 0 0 0 1px var(--line-2); flex: none; transition: background 0.2s; }
 .switch::after { content: ""; position: absolute; top: 3px; left: 3px; width: 16px; height: 16px; border-radius: 50%; background: #fff; box-shadow: 0 1px 3px rgba(0, 0, 0, 0.3); transition: transform 0.2s; }
@@ -644,18 +644,12 @@ input[type="number"]::-webkit-inner-spin-button { opacity: 0.3; }
 .settings-section h3 { font-size: 11px; font-weight: 700; letter-spacing: 0.08em; text-transform: uppercase; color: var(--muted); }
 .integration-status { display: flex; align-items: center; gap: 10px; padding: 11px 14px; border-radius: 12px; background: var(--panel-2); border: 1px solid var(--line); font-size: 12.5px; color: var(--text-2); }
 
-.probe { display: flex; align-items: center; gap: 12px; padding: 12px; border-radius: 16px; background: var(--panel-2); border: 1px solid var(--line); }
-.probe[data-state="idle"] { display: none; }
 .probe-body { flex: 1; min-width: 0; }
-.probe-title { font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .probe-meta { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 5px; font-size: 11.5px; color: var(--muted); }
 .probe-meta .tag { padding: 2px 9px; border-radius: 20px; border: 1px solid var(--line-2); }
 .probe-meta .tag.ok { border-color: transparent; background: var(--success-soft); color: var(--success); }
 .probe-meta .tag.warn { border-color: transparent; background: var(--warning-soft); color: var(--warning); }
-.probe[data-state="error"] { background: var(--danger-soft); border-color: transparent; }
-.probe[data-state="error"] .probe-title { color: var(--danger); white-space: normal; }
 .spinner { width: 20px; height: 20px; border-radius: 50%; border: 2px solid var(--accent-soft); border-top-color: var(--accent); animation: spin 0.8s linear infinite; display: none; }
-.probe[data-state="loading"] .spinner { display: block; }
 @keyframes spin { to { transform: rotate(360deg); } }
 
 /* ---------- Context menu & toasts ---------- */
@@ -696,3 +690,24 @@ input[type="number"]::-webkit-inner-spin-button { opacity: 0.3; }
   .drawer { width: 300px; }
   #sparkline { display: none; }
 }
+
+/* ---------- Per-download windows ---------- */
+.dw { background: var(--panel); height: auto; }
+.dw .dialog-body { padding: 20px 22px; gap: 16px; overflow: visible; }
+.dw .dialog-foot { padding: 14px 22px 18px; }
+.dw .toasts { right: 16px; bottom: 16px; }
+.dw-head { display: flex; align-items: center; gap: 14px; min-height: 58px; }
+.dw-name { font-size: 15px; font-weight: 700; line-height: 1.35; overflow-wrap: anywhere; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+.dw-host { margin-top: 2px; font-size: 12.5px; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.dw-head[data-state="loading"] .spinner { display: block; }
+.dw-head .status-tag { flex: none; }
+.probe-error { color: var(--danger); overflow-wrap: anywhere; }
+.dw-options { grid-template-columns: 1.6fr 1fr; }
+.dw-pct-row { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; margin-bottom: 12px; }
+.dw-bytes { font-size: 13px; color: var(--text-2); font-variant-numeric: tabular-nums; }
+.dw-facts { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 12px; margin: 0; padding: 14px 16px; border-radius: 16px; background: var(--panel-2); border: 1px solid var(--line); }
+.dw-facts dt { font-size: 11.5px; color: var(--muted); }
+.dw-facts dd { margin: 3px 0 0; font-weight: 600; white-space: nowrap; font-variant-numeric: tabular-nums; }
+.dw-path { display: flex; align-items: center; gap: 8px; min-width: 0; font-size: 12.5px; color: var(--text-2); }
+.dw-path .icon { width: 15px; height: 15px; color: var(--muted); }
+.dw-path > span:last-child { min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }

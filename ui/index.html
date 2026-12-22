@@ -211,75 +211,6 @@
       </section>
     </div>
 
-    <!-- New download -->
-    <dialog class="dialog" id="dlg-add">
-      <form id="add-form" method="dialog" novalidate>
-        <header class="dialog-head">
-          <div class="dialog-icon"><span data-icon="cloudDownload"></span></div>
-          <div>
-            <h2>New download</h2>
-            <p class="dialog-sub" id="add-source">Enter a link to download</p>
-          </div>
-          <button type="button" class="icon-btn" data-close title="Close"><span data-icon="x"></span></button>
-        </header>
-        <div class="dialog-body">
-          <div class="field">
-            <label for="add-url">Address</label>
-            <div class="input-icon">
-              <span data-icon="link"></span>
-              <input id="add-url" type="url" placeholder="https://example.com/file.zip" autocomplete="off" spellcheck="false" required />
-            </div>
-          </div>
-
-          <div class="probe" id="probe" data-state="idle">
-            <div class="ftile" id="probe-tile"></div>
-            <div class="probe-body">
-              <div class="probe-title" id="probe-title">—</div>
-              <div class="probe-meta" id="probe-meta"></div>
-            </div>
-            <div class="spinner" aria-hidden="true"></div>
-          </div>
-
-          <div class="field">
-            <label for="add-name">Save as</label>
-            <input id="add-name" type="text" placeholder="Detected automatically" autocomplete="off" spellcheck="false" />
-          </div>
-
-          <div class="field">
-            <label for="add-dir">Folder</label>
-            <div class="input-group">
-              <input id="add-dir" type="text" autocomplete="off" spellcheck="false" />
-              <button type="button" class="btn btn-secondary" id="add-browse"><span data-icon="folder"></span> Browse</button>
-            </div>
-          </div>
-
-          <div class="field-row">
-            <div class="field">
-              <label>Connections <output id="add-conn-out" class="pill-count">8</output></label>
-              <div class="conn-picker" id="add-conn" role="radiogroup" aria-label="Connections"></div>
-            </div>
-            <div class="field">
-              <label for="add-limit">Speed limit</label>
-              <div class="input-suffix">
-                <input id="add-limit" type="number" min="0" step="1" placeholder="Unlimited" />
-                <span>KB/s</span>
-              </div>
-            </div>
-          </div>
-
-          <label class="switch-row">
-            <input type="checkbox" id="add-start" checked />
-            <span class="switch"></span>
-            <span>Start downloading immediately</span>
-          </label>
-        </div>
-        <footer class="dialog-foot">
-          <button type="button" class="btn btn-ghost" data-close>Cancel</button>
-          <button type="submit" class="btn btn-primary" id="add-submit"><span data-icon="download"></span> Download</button>
-        </footer>
-      </form>
-    </dialog>
-
     <!-- Settings -->
     <dialog class="dialog dialog-wide" id="dlg-settings">
       <form id="settings-form" method="dialog" novalidate>
@@ -360,6 +291,11 @@
               </div>
             </div>
             <label class="switch-row">
+              <input type="checkbox" id="set-progress" />
+              <span class="switch"></span>
+              <span>Show a progress window for each download</span>
+            </label>
+            <label class="switch-row">
               <input type="checkbox" id="set-tray" />
               <span class="switch"></span>
               <span>Keep running in the system tray when the window is closed</span>
@@ -407,6 +343,7 @@
     <div class="toasts" id="toasts"></div>
 
     <script src="icons.js"></script>
+    <script src="common.js"></script>
     <script src="app.js"></script>
   </body>
 </html>

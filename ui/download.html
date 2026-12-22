@@ -1,0 +1,108 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Download File Info</title>
+    <link rel="stylesheet" href="styles.css" />
+  </head>
+  <body class="dw">
+    <div class="dw-root" id="root">
+      <!-- Before the download starts -->
+      <form id="info" novalidate hidden>
+        <div class="dialog-body">
+          <div class="dw-head" id="probe" data-state="idle">
+            <div class="ftile ftile-lg" id="probe-tile"></div>
+            <div class="probe-body">
+              <div class="dw-name" id="probe-title">New download</div>
+              <div class="probe-meta" id="probe-meta"></div>
+            </div>
+            <div class="spinner" aria-hidden="true"></div>
+          </div>
+
+          <div class="field">
+            <label for="add-url">Address</label>
+            <div class="input-icon">
+              <span data-icon="link"></span>
+              <input id="add-url" type="url" placeholder="https://example.com/file.zip" autocomplete="off" spellcheck="false" />
+            </div>
+          </div>
+
+          <div class="field">
+            <label for="add-name">Save as</label>
+            <input id="add-name" type="text" placeholder="Detected automatically" autocomplete="off" spellcheck="false" />
+          </div>
+
+          <div class="field">
+            <label for="add-dir">Folder</label>
+            <div class="input-group">
+              <input id="add-dir" type="text" autocomplete="off" spellcheck="false" />
+              <button type="button" class="btn btn-secondary" id="add-browse"><span data-icon="folder"></span> Browse</button>
+            </div>
+          </div>
+
+          <div class="field-row dw-options">
+            <div class="field">
+              <label>Connections <output id="add-conn-out" class="pill-count">8</output></label>
+              <div class="conn-picker" id="add-conn" role="radiogroup" aria-label="Connections"></div>
+            </div>
+            <div class="field">
+              <label for="add-limit">Speed limit</label>
+              <div class="input-suffix">
+                <input id="add-limit" type="number" min="0" step="1" placeholder="Unlimited" />
+                <span>KB/s</span>
+              </div>
+            </div>
+          </div>
+        </div>
+        <footer class="dialog-foot">
+          <button type="button" class="btn btn-ghost" id="add-cancel">Cancel</button>
+          <button type="button" class="btn btn-secondary" id="add-later">Download later</button>
+          <button type="submit" class="btn btn-primary" id="add-now"><span data-icon="download"></span> Start download</button>
+        </footer>
+      </form>
+
+      <!-- While it runs and when it is done -->
+      <section id="progress" hidden>
+        <div class="dialog-body">
+          <div class="dw-head">
+            <div class="ftile ftile-lg" id="p-tile"></div>
+            <div class="probe-body">
+              <div class="dw-name" id="p-name">—</div>
+              <div class="dw-host" id="p-host">—</div>
+            </div>
+            <span class="status-tag" id="p-status">—</span>
+          </div>
+
+          <div>
+            <div class="dw-pct-row">
+              <span class="d-pct" id="p-pct">0%</span>
+              <span class="dw-bytes" id="p-bytes">—</span>
+            </div>
+            <div class="segmap" id="p-segmap"></div>
+          </div>
+
+          <dl class="dw-facts">
+            <div><dt>Speed</dt><dd id="p-speed">—</dd></div>
+            <div><dt>Time left</dt><dd id="p-eta">—</dd></div>
+            <div><dt>Connections</dt><dd id="p-conns">—</dd></div>
+            <div><dt>Resume</dt><dd id="p-resume">—</dd></div>
+          </dl>
+
+          <div class="dw-path"><span data-icon="folder"></span><span id="p-path">—</span></div>
+          <div class="d-error" id="p-error" hidden></div>
+        </div>
+        <footer class="dialog-foot">
+          <button type="button" class="btn btn-ghost" id="p-close">Hide</button>
+          <button type="button" class="btn btn-secondary" id="p-folder"><span data-icon="folder"></span> Open folder</button>
+          <button type="button" class="btn btn-primary" id="p-toggle"></button>
+        </footer>
+      </section>
+    </div>
+    <div class="toasts" id="toasts"></div>
+
+    <script src="icons.js"></script>
+    <script src="common.js"></script>
+    <script src="download.js"></script>
+  </body>
+</html>

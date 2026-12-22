@@ -2,7 +2,7 @@ use std::path::PathBuf;
 
 use nbs_core::{DownloadView, NewDownload, ProbeResult, Status};
 use serde::Serialize;
-use tauri::{AppHandle, State};
+use tauri::{AppHandle, State, WebviewWindow};
 use tauri_plugin_dialog::DialogExt;
 use tauri_plugin_opener::OpenerExt;
 
@@ -10,6 +10,7 @@ use crate::bridge::BridgeStatus;
 use crate::native_host;
 use crate::settings::Settings;
 use crate::state::AppState;
+use crate::windows::{self, Content, PendingDownload};
 
 type CmdResult<T> = Result<T, String>;
 
@@ -28,8 +29,52 @@ pub async fn probe_url(state: State<'_, AppState>, url: String, headers: Option<
 }
 
 #[tauri::command]
-pub async fn add_download(state: State<'_, AppState>, request: NewDownload) -> CmdResult<DownloadView> {
-    state.manager.add(request).map_err(err)
+pub async fn add_download(window: WebviewWindow, state: State<'_, AppState>, request: NewDownload) -> CmdResult<DownloadView> {
+    let view = state.manager.add(request).map_err(err)?;
+    // From here on the window shows this download's progress.
+    state.windows.assign(window.label(), &view.id);
+    let _ = window.set_always_on_top(false);
+    Ok(view)
+}
+
+/// Opens a "Download File Info" window, optionally with the link filled in.
+#[tauri::command]
+pub async fn open_add_window(app: AppHandle, url: String) -> CmdResult<()> {
+    windows::ask(&app, PendingDownload { url, ..Default::default() });
+    Ok(())
+}
+
+/// Called by a download window when the height of its content changes.
+#[tauri::command]
+pub async fn fit_download_window(window: WebviewWindow, height: f64) -> CmdResult<()> {
+    if !windows::is_download_window(window.label()) {
+        return Err("not a download window".into());
+    }
+    windows::fit(&window, height.clamp(120.0, 2000.0)).map_err(err)
+}
+
+#[tauri::command]
+pub async fn open_download_window(app: AppHandle, state: State<'_, AppState>, id: String) -> CmdResult<()> {
+    state.manager.get(&id).map_err(err)?;
+    windows::show_progress(&app, id);
+    Ok(())
+}
+
+#[derive(Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct DownloadWindowState {
+    pending: Option<PendingDownload>,
+    download: Option<DownloadView>,
+}
+
+/// What the calling download window should display.
+#[tauri::command]
+pub async fn download_window_state(window: WebviewWindow, state: State<'_, AppState>) -> CmdResult<DownloadWindowState> {
+    Ok(match state.windows.content(window.label()) {
+        Some(Content::Pending(p)) => DownloadWindowState { pending: Some(p), download: None },
+        Some(Content::Download(id)) => DownloadWindowState { pending: None, download: Some(state.manager.get(&id).map_err(err)?) },
+        None => return Err("this window has no download".into()),
+    })
 }
 
 #[tauri::command]
@@ -117,9 +162,10 @@ pub async fn set_global_speed_limit(state: State<'_, AppState>, limit: Option<u6
 }
 
 #[tauri::command]
-pub async fn pick_folder(app: AppHandle, current: Option<String>) -> CmdResult<Option<String>> {
+pub async fn pick_folder(app: AppHandle, window: WebviewWindow, current: Option<String>) -> CmdResult<Option<String>> {
     let (tx, rx) = tokio::sync::oneshot::channel();
-    let mut dialog = app.dialog().file().set_title("Choose download folder");
+    // With a parent the dialog also shows above an always-on-top window.
+    let mut dialog = app.dialog().file().set_parent(&window).set_title("Choose download folder");
     if let Some(dir) = current.filter(|d| !d.is_empty()) {
         dialog = dialog.set_directory(dir);
     }

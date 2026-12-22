@@ -6,6 +6,7 @@ mod commands;
 mod native_host;
 mod settings;
 mod state;
+mod windows;
 
 use std::sync::Arc;
 
@@ -19,6 +20,7 @@ use tauri_plugin_notification::NotificationExt;
 use crate::bridge::Bridge;
 use crate::settings::Settings;
 use crate::state::AppState;
+use crate::windows::DownloadWindows;
 
 pub fn show_main_window(app: &AppHandle) {
     if let Some(window) = app.get_webview_window("main") {
@@ -116,6 +118,7 @@ fn setup(app: &mut tauri::App) -> Result<(), Box<dyn std::error::Error>> {
         settings: Mutex::new(settings),
         settings_path,
         bridge: bridge.clone(),
+        windows: DownloadWindows::default(),
     });
 
     tauri::async_runtime::spawn(async move { manager.run_ticker().await });
@@ -132,18 +135,34 @@ fn main() {
         .plugin(tauri_plugin_notification::init())
         .setup(setup)
         .on_window_event(|window, event| {
-            if let WindowEvent::CloseRequested { api, .. } = event {
-                let to_tray = window.app_handle().state::<AppState>().settings.lock().close_to_tray;
-                if to_tray {
-                    api.prevent_close();
-                    let _ = window.hide();
+            let state = window.app_handle().state::<AppState>();
+            match event {
+                // Closing a download window only closes that window; the
+                // download itself keeps running.
+                WindowEvent::Destroyed if windows::is_download_window(window.label()) => {
+                    state.windows.closed(window.label());
                 }
+                WindowEvent::CloseRequested { api, .. } if window.label() == "main" => {
+                    let to_tray = state.settings.lock().close_to_tray;
+                    if to_tray {
+                        api.prevent_close();
+                        let _ = window.hide();
+                    } else {
+                        // Do not stay alive just because a download window is open.
+                        window.app_handle().exit(0);
+                    }
+                }
+                _ => {}
             }
         })
         .invoke_handler(tauri::generate_handler![
             commands::list_downloads,
             commands::probe_url,
             commands::add_download,
+            commands::open_add_window,
+            commands::open_download_window,
+            commands::download_window_state,
+            commands::fit_download_window,
             commands::pause_download,
             commands::resume_download,
             commands::restart_download,

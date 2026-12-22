@@ -1,32 +1,5 @@
 'use strict';
 
-const { invoke } = window.__TAURI__.core;
-const { listen } = window.__TAURI__.event;
-
-const $ = (sel, root = document) => root.querySelector(sel);
-const $$ = (sel, root = document) => [...root.querySelectorAll(sel)];
-
-const ACTIVE = new Set(['connecting', 'downloading', 'merging']);
-const STATUS_LABEL = {
-  queued: 'Queued',
-  connecting: 'Connecting',
-  downloading: 'Downloading',
-  paused: 'Paused',
-  merging: 'Merging',
-  completed: 'Complete',
-  failed: 'Failed',
-};
-
-const CATEGORIES = {
-  archive: { label: 'Compressed', icon: 'archive', ext: ['zip', 'rar', '7z', 'tar', 'gz', 'tgz', 'bz2', 'xz', 'zst', 'cab'] },
-  video: { label: 'Video', icon: 'video', ext: ['mp4', 'mkv', 'avi', 'mov', 'webm', 'flv', 'wmv', 'm4v', 'ts', 'mpg', 'mpeg'] },
-  audio: { label: 'Music', icon: 'music', ext: ['mp3', 'flac', 'wav', 'ogg', 'm4a', 'aac', 'opus', 'wma'] },
-  app: { label: 'Program', icon: 'program', ext: ['exe', 'msi', 'dmg', 'pkg', 'deb', 'rpm', 'appimage', 'apk', 'iso', 'img', 'bin', 'jar'] },
-  doc: { label: 'Document', icon: 'fileText', ext: ['pdf', 'doc', 'docx', 'xls', 'xlsx', 'ppt', 'pptx', 'txt', 'odt', 'ods', 'epub', 'csv', 'md', 'rtf'] },
-  image: { label: 'Image', icon: 'image', ext: ['png', 'jpg', 'jpeg', 'gif', 'webp', 'svg', 'bmp', 'tiff', 'heic', 'avif', 'psd'] },
-  other: { label: 'File', icon: 'file', ext: [] },
-};
-
 const FILTERS = {
   all: { title: 'All Downloads', match: () => true },
   active: { title: 'Downloading', match: (d) => ACTIVE.has(d.status) || d.status === 'queued' },
@@ -55,85 +28,7 @@ const state = {
   speedHistory: new Array(60).fill(0),
 };
 
-/* ---------- Helpers ---------- */
-
-function fmtBytes(n) {
-  if (n == null || Number.isNaN(n)) return '—';
-  const units = ['B', 'KB', 'MB', 'GB', 'TB'];
-  let i = 0;
-  while (n >= 1024 && i < units.length - 1) {
-    n /= 1024;
-    i++;
-  }
-  return `${n.toFixed(i === 0 ? 0 : n < 10 ? 2 : n < 100 ? 1 : 0)} ${units[i]}`;
-}
-const fmtSpeed = (n) => `${fmtBytes(n || 0)}/s`;
-
-function fmtEta(s) {
-  if (s == null) return '—';
-  if (s < 60) return `${s} sec`;
-  if (s < 3600) return `${Math.floor(s / 60)} min ${s % 60} sec`;
-  const h = Math.floor(s / 3600);
-  if (h >= 48) return `${Math.floor(h / 24)} d ${h % 24} h`;
-  return `${h} h ${Math.floor((s % 3600) / 60)} min`;
-}
-
-function fmtDate(ms, long = false) {
-  if (!ms) return '—';
-  const d = new Date(ms);
-  const today = new Date();
-  if (!long && d.toDateString() === today.toDateString()) return `Today, ${d.toLocaleTimeString(undefined, { hour: 'numeric', minute: '2-digit' })}`;
-  return d.toLocaleString(undefined, long ? { dateStyle: 'medium', timeStyle: 'short' } : { year: 'numeric', month: '2-digit', day: '2-digit' });
-}
-
-function escapeHtml(s) {
-  return String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
-}
-
-function category(name) {
-  const ext = (name || '').includes('.') ? name.split('.').pop().toLowerCase() : '';
-  return Object.keys(CATEGORIES).find((k) => CATEGORIES[k].ext.includes(ext)) || 'other';
-}
-
-function host(url) {
-  try {
-    return new URL(url).host;
-  } catch {
-    return '';
-  }
-}
-
-function setTile(el, name) {
-  const cat = category(name);
-  const size = el.classList.contains('ftile-lg') ? ' ftile-lg' : '';
-  el.className = `ftile${size} cat-${cat}`;
-  el.innerHTML = icon(CATEGORIES[cat].icon);
-}
-
-const isUrl = (s) => /^https?:\/\/\S+$/i.test((s || '').trim());
-const progress = (d) => (d.status === 'completed' ? 1 : d.totalSize ? Math.min(1, d.downloaded / d.totalSize) : 0);
-
-/* ---------- Toasts, menu, dialogs ---------- */
-
-function toast(message, type = 'info', timeout = 3800) {
-  const el = document.createElement('div');
-  el.className = `toast ${type}`;
-  el.innerHTML = `${icon(type === 'success' ? 'checkCircle' : type === 'error' ? 'alert' : 'info')}<span>${escapeHtml(message)}</span>`;
-  $('#toasts').append(el);
-  setTimeout(() => {
-    el.classList.add('hide');
-    setTimeout(() => el.remove(), 250);
-  }, timeout);
-}
-
-async function call(cmd, args) {
-  try {
-    return await invoke(cmd, args);
-  } catch (e) {
-    toast(String(e), 'error', 6000);
-    throw e;
-  }
-}
+/* ---------- Menu & dialogs ---------- */
 
 function closeMenu() {
   $('#menu').hidden = true;
@@ -210,40 +105,13 @@ function ask({ title, text = '', ok = 'OK', danger = false, input = null, checkb
   });
 }
 
-/** 1–8 connection picker. */
-function renderConnPicker(container, value, onChange) {
-  if (container.children.length !== 8) {
-    container.innerHTML = '';
-    for (let i = 1; i <= 8; i++) {
-      const b = document.createElement('button');
-      b.type = 'button';
-      b.textContent = i;
-      b.addEventListener('click', () => {
-        renderConnPicker(container, i, container._onChange);
-        container._onChange?.(i);
-      });
-      container.append(b);
-    }
-  }
-  container._onChange = onChange;
-  container.dataset.value = value;
-  [...container.children].forEach((b, i) => {
-    b.classList.toggle('on', i + 1 < value);
-    b.classList.toggle('current', i + 1 === value);
-  });
-}
-
 /* ---------- Actions ---------- */
+
+/** Every new download gets its own window, so several can be open at once. */
+const openAddWindow = (url = '') => call('open_add_window', { url });
 
 function selectedDownloads() {
   return [...state.selected].map((id) => state.downloads.get(id)).filter(Boolean);
-}
-
-function canResume(d) {
-  return d.status === 'paused' || d.status === 'failed';
-}
-function canPause(d) {
-  return ACTIVE.has(d.status) || d.status === 'queued';
 }
 
 function primaryAction(d) {
@@ -314,6 +182,7 @@ function menuEntries(d) {
     entries.push({ icon: 'copy', label: 'Copy Address', action: () => copyText(d.url) });
     if (d.status !== 'completed') entries.push({ icon: 'gauge', label: 'Speed Limit…', action: () => promptDownloadLimit(d) });
     if (!ACTIVE.has(d.status)) entries.push({ icon: 'refresh', label: 'Redownload', action: () => restart(d) });
+    entries.push({ icon: 'activity', label: 'Show Progress Window', action: () => call('open_download_window', { id: d.id }) });
     entries.push({ icon: 'panelRight', label: 'Properties', action: () => focusRow(d.id, true) });
   }
   entries.push('-');
@@ -585,30 +454,6 @@ function renderDrawer() {
   if (d.error) err.innerHTML = `${icon('alert')}<span>${escapeHtml(d.error)}</span>`;
 }
 
-function renderSegmap(map, d) {
-  const done = d.status === 'completed';
-  map.classList.toggle('done', done);
-  const total = d.totalSize || 0;
-  const segs = done || !total ? [{ start: 0, len: 1, downloaded: done ? 1 : 0, merged: false, active: false }] : d.segments;
-  const size = done || !total ? 1 : total;
-  while (map.children.length > segs.length) map.lastChild.remove();
-  while (map.children.length < segs.length) {
-    const s = document.createElement('div');
-    s.className = 'seg';
-    s.innerHTML = '<i></i>';
-    map.append(s);
-  }
-  segs.forEach((s, i) => {
-    const el = map.children[i];
-    const len = s.len ?? 0;
-    el.style.left = `${(s.start / size) * 100}%`;
-    el.style.width = `${(len / size) * 100}%`;
-    el.firstChild.style.width = `${len ? Math.min(100, (s.downloaded / len) * 100) : 100}%`;
-    el.classList.toggle('active', !!s.active && d.status === 'downloading');
-    el.classList.toggle('merged', !!s.merged);
-  });
-}
-
 /* ---------- List rendering ---------- */
 
 function renderList() {
@@ -815,104 +660,6 @@ function renderBridge() {
   )}</span>`;
 }
 
-/* ---------- Add dialog ---------- */
-
-const addState = { headers: [], nameEdited: false, probeSeq: 0, probeTimer: null, source: null };
-
-function openAddDialog({ url = '', fileName = '', headers = [], fileSize = null, source = null } = {}) {
-  const dlg = $('#dlg-add');
-  Object.assign(addState, { headers, nameEdited: !!fileName, source });
-  $('#add-url').value = url;
-  $('#add-name').value = fileName || '';
-  $('#add-dir').value = state.settings?.downloadDir || '';
-  const conns = state.settings?.defaultConnections ?? 8;
-  renderConnPicker($('#add-conn'), conns, (n) => ($('#add-conn-out').textContent = n));
-  $('#add-conn-out').textContent = conns;
-  $('#add-limit').value = '';
-  $('#add-start').checked = true;
-  $('#add-source').textContent = source === 'browser' ? 'Captured from your browser' : 'Enter a link to download';
-  setProbe('idle');
-  if (fileSize) setProbe('ok', { fileName: fileName || 'download', totalSize: fileSize, resumable: null });
-  if (!dlg.open) dlg.showModal();
-  if (url) scheduleProbe(0);
-  else $('#add-url').focus();
-}
-
-function setProbe(kind, info) {
-  const card = $('#probe');
-  card.dataset.state = kind;
-  const meta = $('#probe-meta');
-  if (kind === 'loading') {
-    $('#probe-title').textContent = 'Checking link…';
-    meta.innerHTML = '';
-    setTile($('#probe-tile'), '');
-  } else if (kind === 'error') {
-    $('#probe-title').textContent = info;
-    meta.innerHTML = '<span>You can still try to download it.</span>';
-  } else if (kind === 'ok') {
-    $('#probe-title').textContent = info.fileName;
-    setTile($('#probe-tile'), info.fileName);
-    const tags = [`<span class="tag">${info.totalSize != null ? fmtBytes(info.totalSize) : 'Unknown size'}</span>`];
-    if (info.resumable === true) tags.push('<span class="tag ok">Resumable · up to 8 connections</span>');
-    if (info.resumable === false) tags.push('<span class="tag warn">No resume · single connection</span>');
-    if (info.contentType) tags.push(`<span class="tag">${escapeHtml(info.contentType.split(';')[0])}</span>`);
-    meta.innerHTML = tags.join('');
-  }
-}
-
-function scheduleProbe(delay = 450) {
-  clearTimeout(addState.probeTimer);
-  addState.probeTimer = setTimeout(runProbe, delay);
-}
-
-async function runProbe() {
-  const url = $('#add-url').value.trim();
-  if (!isUrl(url)) return setProbe('idle');
-  const seq = ++addState.probeSeq;
-  setProbe('loading');
-  try {
-    const info = await invoke('probe_url', { url, headers: addState.headers });
-    if (seq !== addState.probeSeq) return;
-    if (!addState.nameEdited) $('#add-name').value = info.fileName;
-    setProbe('ok', info);
-  } catch (e) {
-    if (seq === addState.probeSeq) setProbe('error', String(e));
-  }
-}
-
-async function submitAdd(e) {
-  e.preventDefault();
-  const url = $('#add-url').value.trim();
-  if (!isUrl(url)) {
-    toast('Please enter a valid http(s) link', 'error');
-    return $('#add-url').focus();
-  }
-  const kb = Number($('#add-limit').value || 0);
-  const request = {
-    url,
-    fileName: $('#add-name').value.trim() || null,
-    saveDir: $('#add-dir').value.trim() || null,
-    connections: Number($('#add-conn').dataset.value),
-    speedLimit: kb > 0 ? Math.round(kb * 1024) : null,
-    headers: addState.headers,
-    start: $('#add-start').checked,
-    source: addState.source,
-  };
-  const btn = $('#add-submit');
-  btn.disabled = true;
-  try {
-    const d = await call('add_download', { request });
-    $('#dlg-add').close('ok');
-    $('#quick-url').value = '';
-    if (!FILTERS[state.filter].match(d)) selectFilter('all');
-    upsert(d);
-    renderList();
-    focusRow(d.id, true);
-  } finally {
-    btn.disabled = false;
-  }
-}
-
 /* ---------- Settings dialog ---------- */
 
 function openSettings() {
@@ -924,6 +671,7 @@ function openSettings() {
   $('#set-limit').value = s.globalSpeedLimit ? Math.round(s.globalSpeedLimit / 1024) : '';
   $('#set-port').value = s.bridgePort;
   $('#set-autostart').checked = s.autoStartBrowser;
+  $('#set-progress').checked = s.showProgressWindow;
   $('#set-tray').checked = s.closeToTray;
   $('#set-notify').checked = s.notifyOnComplete;
   $$('#set-theme button').forEach((b) => b.classList.toggle('active', b.dataset.value === s.theme));
@@ -947,6 +695,7 @@ async function submitSettings(e) {
     globalSpeedLimit: kb > 0 ? Math.round(kb * 1024) : null,
     bridgePort: port,
     autoStartBrowser: $('#set-autostart').checked,
+    showProgressWindow: $('#set-progress').checked,
     closeToTray: $('#set-tray').checked,
     notifyOnComplete: $('#set-notify').checked,
     theme: $('#set-theme button.active')?.dataset.value || 'dark',
@@ -995,7 +744,8 @@ function bindUi() {
     e.preventDefault();
     const url = $('#quick-url').value.trim();
     if (url && !isUrl(url)) return toast('That does not look like an http(s) link', 'error');
-    openAddDialog({ url });
+    openAddWindow(url);
+    $('#quick-url').value = '';
   });
   $('#tool-resume').addEventListener('click', () => selectedDownloads().filter(canResume).forEach((d) => call('resume_download', { id: d.id })));
   $('#tool-pause').addEventListener('click', () => selectedDownloads().filter(canPause).forEach((d) => call('pause_download', { id: d.id })));
@@ -1027,18 +777,6 @@ function bindUi() {
   $('#sb-bridge').addEventListener('click', openSettings);
   $('#disk-card').addEventListener('click', () => state.settings && call('open_folder', { path: state.settings.downloadDir }));
 
-  // Add dialog
-  $('#add-form').addEventListener('submit', submitAdd);
-  $('#add-url').addEventListener('input', () => {
-    addState.headers = [];
-    scheduleProbe();
-  });
-  $('#add-name').addEventListener('input', () => (addState.nameEdited = $('#add-name').value.trim() !== ''));
-  $('#add-browse').addEventListener('click', async () => {
-    const dir = await call('pick_folder', { current: $('#add-dir').value });
-    if (dir) $('#add-dir').value = dir;
-  });
-
   // Settings dialog
   $('#settings-form').addEventListener('submit', submitSettings);
   $('#set-browse').addEventListener('click', async () => {
@@ -1066,7 +804,7 @@ function bindUi() {
   document.addEventListener('paste', (e) => {
     if (e.target.closest('input, textarea') || $('dialog[open]')) return;
     const text = e.clipboardData?.getData('text')?.trim();
-    if (isUrl(text)) openAddDialog({ url: text });
+    if (isUrl(text)) openAddWindow(text);
   });
   matchMedia('(prefers-color-scheme: light)').addEventListener('change', applyTheme);
 }
@@ -1080,7 +818,7 @@ function onKey(e) {
   }
   if (mod && e.key.toLowerCase() === 'n') {
     e.preventDefault();
-    return openAddDialog();
+    return openAddWindow();
   }
   if (mod && e.key.toLowerCase() === 'f') {
     e.preventDefault();
@@ -1147,10 +885,6 @@ async function init() {
   await listen('bridge://status', (e) => {
     state.bridge = e.payload;
     renderBridge();
-  });
-  await listen('bridge://download-request', (e) => {
-    const p = e.payload;
-    openAddDialog({ url: p.url, fileName: p.fileName || '', headers: p.headers || [], fileSize: p.fileSize, source: 'browser' });
   });
   await listen('bridge://captured', (e) => toast(`Captured from browser: ${e.payload.fileName}`, 'success'));
 

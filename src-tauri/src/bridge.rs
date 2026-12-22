@@ -17,6 +17,7 @@ use tokio_tungstenite::tungstenite::http::StatusCode;
 use tokio_tungstenite::tungstenite::Message;
 
 use crate::state::AppState;
+use crate::windows::{self, PendingDownload};
 
 #[derive(Default)]
 pub struct Bridge {
@@ -46,7 +47,6 @@ struct BrowserDownload {
     cookies: Option<String>,
     user_agent: Option<String>,
     file_size: Option<i64>,
-    mime: Option<String>,
 }
 
 #[derive(Debug, Deserialize)]
@@ -55,17 +55,6 @@ enum Incoming {
     Hello,
     Ping,
     Download(BrowserDownload),
-}
-
-/// A captured download waiting for the user to confirm it in the UI.
-#[derive(Debug, Clone, Serialize)]
-#[serde(rename_all = "camelCase")]
-pub struct PendingDownload {
-    pub url: String,
-    pub file_name: Option<String>,
-    pub file_size: Option<u64>,
-    pub mime: Option<String>,
-    pub headers: Vec<(String, String)>,
 }
 
 impl Bridge {
@@ -184,7 +173,11 @@ fn accept_download(app: &AppHandle, d: BrowserDownload) -> Result<(), String> {
     let file_name = d.filename.filter(|f| !f.is_empty());
 
     let state = app.state::<AppState>();
-    if state.settings.lock().auto_start_browser {
+    let (auto_start, show_progress) = {
+        let settings = state.settings.lock();
+        (settings.auto_start_browser, settings.show_progress_window)
+    };
+    if auto_start {
         let view = state
             .manager
             .add(NewDownload {
@@ -196,17 +189,21 @@ fn accept_download(app: &AppHandle, d: BrowserDownload) -> Result<(), String> {
                 ..Default::default()
             })
             .map_err(|e| e.to_string())?;
+        if show_progress {
+            windows::show_progress(app, view.id.clone());
+        }
         let _ = app.emit("bridge://captured", view);
     } else {
+        // Every capture gets its own window, so a second one never replaces a
+        // first one that is still waiting for an answer.
         let pending = PendingDownload {
             url,
             file_name,
             file_size: d.file_size.and_then(|s| u64::try_from(s).ok()).filter(|s| *s > 0),
-            mime: d.mime,
             headers,
+            source: Some("browser".into()),
         };
-        crate::show_main_window(app);
-        let _ = app.emit("bridge://download-request", pending);
+        windows::ask(app, pending);
     }
     Ok(())
 }

@@ -18,6 +18,8 @@ pub struct Settings {
     pub bridge_port: u16,
     /// Start downloads captured from the browser without asking.
     pub auto_start_browser: bool,
+    /// Keep a window open with the progress of each started download.
+    pub show_progress_window: bool,
     pub close_to_tray: bool,
     pub notify_on_complete: bool,
     /// "system", "light" or "dark".
@@ -33,6 +35,7 @@ impl Default for Settings {
             global_speed_limit: None,
             bridge_port: DEFAULT_BRIDGE_PORT,
             auto_start_browser: false,
+            show_progress_window: true,
             close_to_tray: true,
             notify_on_complete: true,
             theme: "dark".into(),

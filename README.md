@@ -11,6 +11,7 @@ Download manager desktop ala Internet Download Manager, dibangun dengan **Rust +
 | **Dynamic file merging** | Segmen yang sudah selesai dan berurutan langsung digabung ke file output **selama download masih berjalan**, sehingga di akhir hampir tidak ada yang perlu digabung. |
 | **Real-time progress & speed** | Kecepatan (smoothed), ETA, progress per segmen, grafik kecepatan total, dikirim ke UI 2× per detik. |
 | **Speed limiter** | Token bucket async: batas global (semua download) dan batas per download, bisa diubah saat berjalan. |
+| **Jendela per download** | Setiap download (dari browser maupun manual) membuka jendela *Download File Info* sendiri, lalu jendela itu berubah menjadi jendela progres. Beberapa download bisa menunggu disimpan bersamaan tanpa saling menimpa. Menutup jendela progres tidak menghentikan download; jendela progres bisa dimatikan di *Options*. |
 | **Integrasi browser** | Ekstensi Chrome/Edge/Brave/Firefox (Manifest V3) menangkap download dan mengirimnya ke aplikasi lewat **Local WebSocket Server** (`ws://127.0.0.1:18765`), dengan fallback **Native Messaging** (host `nbs-native-host`, yang juga menjalankan aplikasi bila belum terbuka). Cookie, referrer dan user-agent browser ikut diteruskan sehingga link yang butuh login tetap bisa diunduh. |
 
 Lainnya: antrean dengan batas download simultan, tray icon, notifikasi selesai, tema terang/gelap, menu klik kanan "Download with NBS Download Manager".
